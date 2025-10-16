@@ -1,0 +1,41 @@
+{
+  "name": "react-native-meon-face-verification",
+  "version": "1.0.1",
+  "description": "Face Verification SDK for React Native with IPV support",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "node build.js",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "react-native",
+    "face-verification",
+    "face-recognition",
+    "ipv",
+    "biometric",
+    "meon"
+  ],
+  "author": "Dhananjay <your.email@example.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/devDhananjay/react-native-meon-face-verification.git"
+  },
+  "bugs": {
+    "url": "https://github.com/devDhananjay/react-native-meon-face-verification/issues"
+  },
+  "homepage": "https://github.com/devDhananjay/react-native-meon-face-verification#readme",
+  "peerDependencies": {
+    "react": ">=16.8.0",
+    "react-native": ">=0.60.0"
+  },
+  "dependencies": {
+    "react-native-permissions": ">=3.0.0",
+    "react-native-webview": ">=11.0.0"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ]
+}

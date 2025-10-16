@@ -1,0 +1,22 @@
+# Source files (don't publish original code)
+index.js
+build.js
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+
+# Testing
+__tests__/
+coverage/
+
+# Documentation
+docs/
+examples/
+
+# Only publish dist/
+!dist/
