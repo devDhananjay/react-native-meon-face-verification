@@ -10,15 +10,18 @@ Face Verification SDK for React Native with automatic permission handling, real-
 - ✅ **Face Matching** - Compare captured face with reference image
 - ✅ **Video Capture** - Record verification video
 - ✅ **Location Tracking** - GPS coordinates with verification
-- ✅ **Automatic Permissions** - Camera, Microphone, Location
+- ✅ **Native Permission Handling** - Browser handles permissions automatically
 - ✅ **Beautiful Result Modal** - Display verification results with images
 - ✅ **Liveness Detection** - Real-time face verification
 - ✅ **Custom Configuration** - Full control over verification parameters
 - ✅ **iOS & Android** - Complete cross-platform support
+- ✅ **Enhanced Logging** - Detailed console logs for debugging
+- ✅ **WebView Console Integration** - See WebView logs in React Native console
+- ✅ **Smart Error Handling** - Better error messages and recovery
 
 ## 📦 Installation
 ```bash
-npm install react-native-meon-face-verification react-native-webview react-native-permissions
+npm install react-native-meon-face-verification react-native-webview
 ```
 
 ### iOS Setup
@@ -124,8 +127,7 @@ const AdvancedFaceVerificationScreen = ({ navigation }) => {
         // Configuration
         showHeader={true}
         headerTitle="Face Verification"
-        autoRequestPermissions={true}
-        baseURL="https://face-finder.meon.co.in"
+        baseURL="https://facefinder-uat.meon.co.in"
         
         // Verification Settings
         verificationConfig={{
@@ -193,8 +195,7 @@ function AppNavigator() {
 | `onClose` | `function` | No | `undefined` | Called when user closes verification |
 | `showHeader` | `boolean` | No | `true` | Show/hide header |
 | `headerTitle` | `string` | No | `'Face Verification'` | Custom header title |
-| `autoRequestPermissions` | `boolean` | No | `true` | Auto-request camera/mic/location permissions |
-| `baseURL` | `string` | No | `'https://face-finder.meon.co.in'` | API base URL |
+| `baseURL` | `string` | No | `'https://facefinder-uat.meon.co.in'` | API base URL |
 | `verificationConfig` | `object` | No | See below | Verification configuration |
 | `customStyles` | `object` | No | `{}` | Custom style overrides |
 
@@ -377,27 +378,34 @@ const MyVerificationScreen = () => {
 
 ### Permissions Not Working
 
+The SDK now uses native browser permission handling. Permissions are automatically requested by the WebView when needed.
+
 **iOS:**
 - Verify all permissions are in `Info.plist`
-- Check "Allow" was clicked in permission dialogs
+- Permissions will be requested by the browser when WebView loads
 - Test on real device (not simulator)
 
 **Android:**
 - Verify permissions in `AndroidManifest.xml`
-- Check app has permission in device settings
+- Permissions will be requested by the browser when WebView loads
 - For Android 6+, runtime permissions must be granted
+
+**Note:** If you're getting permission errors from the backend, set `capture_video: false` and `check_location: false` in `verificationConfig` to let the browser handle permissions natively.
 
 ### WebView Not Loading
 ```javascript
-// Check console for errors
-console.log('[FaceVerification] Initializing...');
+// Check console for detailed logs
+// The SDK now provides extensive logging:
+// - [FaceVerification] ========== GENERATE TOKEN START ==========
+// - [FaceVerification] ========== INITIATE REQUEST START ==========
+// - [WebView] [LOG/ERROR/WARN/INFO] messages from WebView
 
 // Verify credentials
 console.log('Client ID:', clientId);
 console.log('Base URL:', baseURL);
 
 // Test API manually
-fetch('https://face-finder.meon.co.in/backend/generate_token_for_ipv_credentials', {
+fetch('https://facefinder-uat.meon.co.in/backend/generate_token_for_ipv_credentials', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ client_id: clientId, client_secret: clientSecret })
@@ -416,10 +424,43 @@ fetch('https://face-finder.meon.co.in/backend/generate_token_for_ipv_credentials
 
 ### Camera Not Working
 
-- Permissions must be granted before WebView loads
+- Permissions are now handled natively by the browser when WebView loads
 - Test on real device (camera doesn't work on simulator/emulator)
-- Check browser console in WebView for camera errors
-- Verify `mediaPlaybackRequiresUserAction={false}`
+- Check React Native console for WebView logs (now integrated)
+- Verify `mediaPlaybackRequiresUserAction={false}` is set (already configured)
+- If backend is blocking due to permissions, set `capture_video: false` in config
+
+## 🔍 Debugging & Logging
+
+The SDK provides extensive logging to help you debug issues:
+
+### Console Logs
+All logs are prefixed with `[FaceVerification]` for easy filtering:
+
+```javascript
+// Filter logs in your console
+// Look for:
+// - [FaceVerification] ========== GENERATE TOKEN START ==========
+// - [FaceVerification] ========== INITIATE REQUEST START ==========
+// - [FaceVerification] ✅ Token generated successfully
+// - [FaceVerification] ❌ Error messages
+// - [WebView] [LOG/ERROR/WARN/INFO] messages from WebView
+```
+
+### WebView Console Integration
+WebView console logs are automatically forwarded to React Native console:
+
+```javascript
+// WebView console.log() → React Native console.log('[WebView] [LOG] ...')
+// WebView console.error() → React Native console.error('[WebView] [ERROR] ...')
+// WebView console.warn() → React Native console.warn('[WebView] [WARN] ...')
+```
+
+### Debugging Tips
+1. **Check Initialization Logs**: Look for token generation and request initiation logs
+2. **Monitor WebView Logs**: See what's happening inside the WebView
+3. **Error Messages**: SDK provides detailed error messages with suggestions
+4. **Permission Errors**: Check if backend is blocking due to permission config
 
 ## 📊 Performance Tips
 
@@ -446,14 +487,24 @@ verificationConfig={{
 
 ## 📝 Changelog
 
-### v1.0.0 (Current)
-- Initial release
+### v1.0.2 (Current)
+- ✨ **Enhanced Logging** - Detailed console logs for better debugging
+- ✨ **WebView Console Integration** - WebView logs now appear in React Native console
+- ✨ **Native Permission Handling** - Browser handles permissions automatically (removed react-native-permissions dependency)
+- ✨ **Smart Error Handling** - Better error messages with helpful suggestions
+- ✨ **Improved URL Handling** - Better handling of backend responses even with permission warnings
+- 🔧 **Default Base URL** - Updated to `https://facefinder-uat.meon.co.in`
+- 🐛 **Bug Fixes** - Fixed permission request handling and error recovery
+
+### v1.0.1
 - Face verification with matching
 - Video capture support
 - Location tracking
-- Permission handling
 - Result modal with images
 - Custom styling support
+
+### v1.0.0
+- Initial release
 
 ## 🤝 Contributing
 

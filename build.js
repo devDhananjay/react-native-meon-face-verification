@@ -10,9 +10,13 @@ function build() {
     const sourceCode = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
     console.log('✓ Source code read successfully');
 
+    // Read version from package.json
+    const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    const version = packageJson.version;
+
     // Add license header
     const licenseHeader = `/**
- * react-native-meon-face-verification v1.0.0
+ * react-native-meon-face-verification v${version}
  * Copyright (c) 2024 Dhananjay
  * Licensed under MIT
  * 

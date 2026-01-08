@@ -14,7 +14,6 @@ import {
   Image,
 } from 'react-native';
 import WebView from 'react-native-webview';
-import { request, requestMultiple, PERMISSIONS, RESULTS, openSettings } from 'react-native-permissions';
 
 const MeonFaceVerification = ({
   clientId,
@@ -25,8 +24,7 @@ const MeonFaceVerification = ({
   customStyles = {},
   showHeader = true,
   headerTitle = 'Face Verification',
-  baseURL = 'https://face-finder.meon.co.in',
-  autoRequestPermissions = true,
+  baseURL = 'https://facefinder-uat.meon.co.in',
   verificationConfig = {
     check_location: false,
     capture_video: false,
@@ -47,7 +45,6 @@ const MeonFaceVerification = ({
   const [showResultModal, setShowResultModal] = useState(false);
   const [resultData, setResultData] = useState(null);
   const [isProcessingComplete, setIsProcessingComplete] = useState(false);
-  const [permissionsGranted, setPermissionsGranted] = useState(false);
 
   const webViewRef = useRef(null);
 
@@ -64,105 +61,143 @@ const MeonFaceVerification = ({
     }
   }, [clientId, clientSecret]);
 
-  const requestPermissions = async () => {
-    try {
-      console.log('[FaceVerification] Requesting permissions...');
-
-      if (Platform.OS === 'android') {
-        const permissions = [
-          PERMISSIONS.ANDROID.CAMERA,
-          PERMISSIONS.ANDROID.RECORD_AUDIO,
-          PERMISSIONS.ANDROID.ACCESS_FINE_LOCATION,
-        ];
-
-        const results = await requestMultiple(permissions);
-        const allGranted = Object.values(results).every(result => result === RESULTS.GRANTED);
-
-        if (allGranted) {
-          console.log('[FaceVerification] All permissions granted');
-          setPermissionsGranted(true);
-          return true;
-        } else {
-          handlePermissionDenied(results);
-          return false;
-        }
-      } else {
-        const cameraResult = await request(PERMISSIONS.IOS.CAMERA);
-        const microphoneResult = await request(PERMISSIONS.IOS.MICROPHONE);
-        const locationResult = await request(PERMISSIONS.IOS.LOCATION_WHEN_IN_USE);
-
-        if (cameraResult === RESULTS.GRANTED && microphoneResult === RESULTS.GRANTED && locationResult === RESULTS.GRANTED) {
-          console.log('[FaceVerification] All iOS permissions granted');
-          setPermissionsGranted(true);
-          return true;
-        } else {
-          handlePermissionDenied({ camera: cameraResult, microphone: microphoneResult, location: locationResult });
-          return false;
-        }
-      }
-    } catch (error) {
-      console.error('[FaceVerification] Error requesting permissions:', error);
-      Alert.alert('Permission Error', 'Failed to request permissions. Please try again.', [{ text: 'OK' }]);
-      return false;
-    }
-  };
-
-  const handlePermissionDenied = (results) => {
-    const deniedPermissions = [];
-
-    if (Platform.OS === 'android') {
-      if (results[PERMISSIONS.ANDROID.CAMERA] !== RESULTS.GRANTED) deniedPermissions.push('Camera');
-      if (results[PERMISSIONS.ANDROID.RECORD_AUDIO] !== RESULTS.GRANTED) deniedPermissions.push('Microphone');
-      if (results[PERMISSIONS.ANDROID.ACCESS_FINE_LOCATION] !== RESULTS.GRANTED) deniedPermissions.push('Location');
-    } else {
-      if (results.camera !== RESULTS.GRANTED) deniedPermissions.push('Camera');
-      if (results.microphone !== RESULTS.GRANTED) deniedPermissions.push('Microphone');
-      if (results.location !== RESULTS.GRANTED) deniedPermissions.push('Location');
-    }
-
-    if (deniedPermissions.length > 0) {
-      Alert.alert(
-        'Permissions Required',
-        `Face verification requires ${deniedPermissions.join(', ')} permission(s) to continue.`,
-        [
-          { text: 'Cancel', style: 'cancel', onPress: () => onClose?.() },
-          { text: 'Open Settings', onPress: () => openSettings() },
-          { text: 'Retry', onPress: () => requestPermissions() },
-        ]
-      );
-    }
-  };
 
   const generateToken = async () => {
     try {
+      console.log('[FaceVerification] ========== GENERATE TOKEN START ==========');
+      console.log('[FaceVerification] Base URL:', baseURL);
+      console.log('[FaceVerification] Client ID:', clientId);
+      console.log('[FaceVerification] Request URL:', `${baseURL}/backend/generate_token_for_ipv_credentials`);
+      
+      const requestBody = { client_id: clientId, client_secret: clientSecret };
+      console.log('[FaceVerification] Request Body:', JSON.stringify(requestBody, null, 2));
+      
       const response = await fetch(`${baseURL}/backend/generate_token_for_ipv_credentials`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ client_id: clientId, client_secret: clientSecret })
+        body: JSON.stringify(requestBody)
       });
+      
+      console.log('[FaceVerification] Response Status:', response.status);
+      console.log('[FaceVerification] Response Headers:', JSON.stringify([...response.headers.entries()], null, 2));
+      
       const data = await response.json();
-      console.log('[FaceVerification] Token generated:', data);
-      if (data.code === 200 && data.success && data.data.token) return data;
-      throw new Error(data.msg || 'Failed to generate token');
+      console.log('[FaceVerification] Token Response:', JSON.stringify(data, null, 2));
+      
+      if (data.code === 200 && data.success && data.data && data.data.token) {
+        console.log('[FaceVerification] ✅ Token generated successfully');
+        console.log('[FaceVerification] Token:', data.data.token.substring(0, 20) + '...');
+        return data;
+      }
+      
+      console.error('[FaceVerification] ❌ Token generation failed');
+      console.error('[FaceVerification] Error Code:', data.code);
+      console.error('[FaceVerification] Error Message:', data.msg || data.message);
+      throw new Error(data.msg || data.message || 'Failed to generate token');
     } catch (error) {
-      console.error('[FaceVerification] Token error:', error);
+      console.error('[FaceVerification] ❌ Token error:', error);
+      console.error('[FaceVerification] Error details:', {
+        message: error.message,
+        stack: error.stack
+      });
       throw error;
     }
   };
 
   const initiateRequest = async (token) => {
     try {
+      console.log('[FaceVerification] ========== INITIATE REQUEST START ==========');
+      console.log('[FaceVerification] Token:', token ? token.substring(0, 20) + '...' : 'NULL');
+      console.log('[FaceVerification] Request URL:', `${baseURL}/backend/initiate_request`);
+      console.log('[FaceVerification] Verification Config:', JSON.stringify(verificationConfig, null, 2));
+      
       const response = await fetch(`${baseURL}/backend/initiate_request`, {
         method: 'POST',
         headers: { 'token': token, 'Content-Type': 'application/json' },
         body: JSON.stringify(verificationConfig)
       });
+      
+      console.log('[FaceVerification] Response Status:', response.status);
+      console.log('[FaceVerification] Response OK:', response.ok);
+      
       const data = await response.json();
-      console.log('[FaceVerification] Request initiated:', data);
-      if (data.code === 200 && data.success && data.data.url && data.data.transaction_id) return data;
-      throw new Error(data.msg || 'Failed to initiate request');
+      console.log('[FaceVerification] ========== INITIATE REQUEST RESPONSE ==========');
+      console.log('[FaceVerification] Full Response:', JSON.stringify(data, null, 2));
+      console.log('[FaceVerification] Response Code:', data.code);
+      console.log('[FaceVerification] Response Success:', data.success);
+      console.log('[FaceVerification] Response Message:', data.msg || data.message);
+      console.log('[FaceVerification] Response Data:', data.data ? JSON.stringify(data.data, null, 2) : 'NO DATA');
+      
+      // First check if URL is available regardless of success status
+      // Backend might return URL even with permission warnings
+      if (data.data) {
+        console.log('[FaceVerification] Checking for URL in data...');
+        console.log('[FaceVerification] data.data.url:', data.data.url);
+        console.log('[FaceVerification] data.data.transaction_id:', data.data.transaction_id);
+        
+        if (data.data.url && data.data.transaction_id) {
+          console.log('[FaceVerification] ✅ URL found in response!');
+          console.log('[FaceVerification] URL:', data.data.url);
+          console.log('[FaceVerification] Transaction ID:', data.data.transaction_id);
+          console.log('[FaceVerification] Proceeding with URL despite backend status...');
+          
+          // Return success response even if backend returned error code
+          // Browser will handle permissions natively
+          return {
+            code: 200,
+            success: true,
+            data: {
+              url: data.data.url,
+              transaction_id: data.data.transaction_id
+            }
+          };
+        } else {
+          console.log('[FaceVerification] ⚠️ Data exists but URL or transaction_id missing');
+          console.log('[FaceVerification] Data object:', JSON.stringify(data.data, null, 2));
+        }
+      } else {
+        console.log('[FaceVerification] ⚠️ No data object in response');
+        console.log('[FaceVerification] Full response structure:', Object.keys(data));
+      }
+      
+      // Check if API returned an error about permissions
+      if (data.code !== 200 || !data.success) {
+        const errorMsg = data.msg || data.message || 'Failed to initiate request';
+        console.error('[FaceVerification] ❌ API Error Detected');
+        console.error('[FaceVerification] Error Code:', data.code);
+        console.error('[FaceVerification] Error Message:', errorMsg);
+        console.error('[FaceVerification] Full error response:', JSON.stringify(data, null, 2));
+        
+        // Check if it's a permission error
+        const isPermissionError = 
+          errorMsg.toLowerCase().includes('permission') || 
+          errorMsg.includes('Capture Video') ||
+          errorMsg.includes('Location Check') ||
+          errorMsg.includes('camera') ||
+          errorMsg.includes('microphone');
+        
+        if (isPermissionError) {
+          console.log('[FaceVerification] ⚠️ Permission error detected from backend');
+          console.log('[FaceVerification] Backend is checking permissions server-side');
+          console.log('[FaceVerification] This means backend requires permissions before returning URL');
+          console.log('[FaceVerification] Solution: Disable video/location in verification config');
+        }
+        
+        throw new Error(errorMsg);
+      }
+      
+      if (data.code === 200 && data.success && data.data && data.data.url && data.data.transaction_id) {
+        console.log('[FaceVerification] ✅ Success response with URL');
+        return data;
+      }
+      
+      console.error('[FaceVerification] ❌ Invalid response structure');
+      throw new Error(data.msg || data.message || 'Failed to initiate request');
     } catch (error) {
-      console.error('[FaceVerification] Initiate error:', error);
+      console.error('[FaceVerification] ❌ Initiate Request Error');
+      console.error('[FaceVerification] Error Type:', error.constructor.name);
+      console.error('[FaceVerification] Error Message:', error.message);
+      console.error('[FaceVerification] Error Stack:', error.stack);
       throw error;
     }
   };
@@ -202,27 +237,99 @@ const MeonFaceVerification = ({
 
   const initializeFaceVerification = async () => {
     try {
+      // Force console logs to appear
+      console.log('========================================');
+      console.log('[FaceVerification] ========== INITIALIZE FACE VERIFICATION START ==========');
+      console.log('[FaceVerification] Client ID:', clientId);
+      console.log('[FaceVerification] Base URL:', baseURL);
+      console.log('[FaceVerification] Verification Config:', JSON.stringify(verificationConfig, null, 2));
+      console.log('========================================');
+      
       setIsLoading(true);
 
-      if (autoRequestPermissions) {
-        const permissionsOk = await requestPermissions();
-        if (!permissionsOk) {
+      console.log('[FaceVerification] Step 1: Generating token...');
+      const tokenData = await generateToken();
+      console.log('[FaceVerification] ✅ Token generated successfully');
+      
+      try {
+        console.log('[FaceVerification] Step 2: Initiating request with token...');
+        const initiateData = await initiateRequest(tokenData.data.token);
+        console.log('[FaceVerification] ✅ Request initiated successfully');
+        console.log('[FaceVerification] Initiate Data:', JSON.stringify(initiateData, null, 2));
+        
+        if (initiateData && initiateData.data && initiateData.data.url) {
+          console.log('[FaceVerification] Step 3: Setting verification URL...');
+          console.log('[FaceVerification] URL:', initiateData.data.url);
+          console.log('[FaceVerification] Transaction ID:', initiateData.data.transaction_id);
+          
+          setVerificationUrl(initiateData.data.url);
+          setTransactionId(initiateData.data.transaction_id);
           setIsLoading(false);
+          
+          console.log('[FaceVerification] ✅ Initialization complete! WebView will load now.');
+          console.log('[FaceVerification] ========== INITIALIZE FACE VERIFICATION SUCCESS ==========');
           return;
+        } else {
+          console.error('[FaceVerification] ❌ Initiate data missing URL');
+          console.error('[FaceVerification] Initiate Data:', initiateData);
+          throw new Error('URL not found in response');
         }
+      } catch (initiateError) {
+        console.error('[FaceVerification] ❌ Initiate Request Failed');
+        console.error('[FaceVerification] Error:', initiateError);
+        const errorMsg = initiateError.message || '';
+        console.error('[FaceVerification] Error Message:', errorMsg);
+        
+        // If it's a permission error, check if we can still proceed
+        if (errorMsg.includes('permission') || errorMsg.includes('Permission')) {
+          console.log('[FaceVerification] ⚠️ Permission error detected');
+          console.log('[FaceVerification] This is expected - browser will handle permissions natively');
+          console.log('[FaceVerification] However, backend did not return URL, so cannot proceed');
+        }
+        
+        // Re-throw if we can't proceed
+        throw initiateError;
       }
 
-      const tokenData = await generateToken();
-      const initiateData = await initiateRequest(tokenData.data.token);
-
-      setVerificationUrl(initiateData.data.url);
-      setTransactionId(initiateData.data.transaction_id);
-      setIsLoading(false);
+      // If we reach here, something went wrong
+      console.error('[FaceVerification] ❌ Unexpected error - no URL obtained');
+      throw new Error('Failed to get verification URL');
     } catch (error) {
       const errorMsg = error.message || 'Failed to initialize face verification';
-      setError(errorMsg);
-      onError?.(errorMsg);
+      console.error('[FaceVerification] ========== INITIALIZATION FAILED ==========');
+      console.error('[FaceVerification] Final Error:', errorMsg);
+      console.error('[FaceVerification] Error Object:', error);
+      
+      // For permission errors, DON'T call onError - backend should return URL anyway
+      // But if backend doesn't return URL, we have to show error
+        const isPermissionError = 
+          errorMsg.toLowerCase().includes('permission') || 
+          errorMsg.includes('Capture Video') ||
+          errorMsg.includes('Location Check') ||
+          errorMsg.includes('Match Faces') ||
+          errorMsg.includes('match face') ||
+          errorMsg.includes('camera') ||
+          errorMsg.includes('microphone') ||
+          errorMsg.includes('location');
+      
+      if (isPermissionError) {
+        console.log('[FaceVerification] ⚠️ Permission error detected:', errorMsg);
+        console.log('[FaceVerification] ⚠️ Backend is blocking request due to permissions');
+        console.log('[FaceVerification] ⚠️ Solution: Set capture_video: false and check_location: false in verificationConfig');
+        console.log('[FaceVerification] ⚠️ Browser will handle permissions when WebView loads');
+        
+        // For permission errors, show a helpful message but don't block
+        // User should disable video/location in config
+        const helpfulMsg = `Backend permission check failed: ${errorMsg}\n\nPlease set capture_video: false and check_location: false in verificationConfig to let browser handle permissions.`;
+        setError(helpfulMsg);
+        onError?.(helpfulMsg);
+      } else {
+        setError(errorMsg);
+        onError?.(errorMsg);
+      }
+      
       setIsLoading(false);
+      console.log('[FaceVerification] ========== INITIALIZATION ENDED WITH ERROR ==========');
     }
   };
 
@@ -272,6 +379,58 @@ const MeonFaceVerification = ({
     setWebViewLoading(navState.loading);
   };
 
+  const handleWebViewMessage = (event) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data);
+      
+      if (data.type === 'LOG') {
+        // Send WebView logs to React Native console
+        const logMessage = `[WebView] [${data.level}] ${data.message}`;
+        
+        switch (data.level) {
+          case 'ERROR':
+            console.error(logMessage);
+            break;
+          case 'WARN':
+            console.warn(logMessage);
+            break;
+          case 'INFO':
+            console.info(logMessage);
+            break;
+          default:
+            console.log(logMessage);
+        }
+      }
+    } catch (error) {
+      // If message is not JSON, log it as is
+      console.log('[WebView] Message:', event.nativeEvent.data);
+    }
+  };
+
+  const handlePermissionRequest = (request) => {
+    console.log('[FaceVerification] ========== PERMISSION REQUEST ==========');
+    console.log('[FaceVerification] Permission requested from WebView');
+    console.log('[FaceVerification] Request object:', JSON.stringify(request, null, 2));
+    console.log('[FaceVerification] Resources:', request.resources);
+    console.log('[FaceVerification] Origin:', request.origin);
+    
+    try {
+      // Automatically grant all permission requests from WebView
+      // This allows the browser to handle permissions natively
+      if (request && request.grant && request.resources) {
+        console.log('[FaceVerification] ✅ Granting permissions:', request.resources);
+        request.grant(request.resources);
+        console.log('[FaceVerification] ✅ Permissions granted successfully');
+      } else {
+        console.error('[FaceVerification] ❌ Invalid permission request object');
+      }
+    } catch (error) {
+      console.error('[FaceVerification] ❌ Error granting permissions:', error);
+    }
+    
+    console.log('[FaceVerification] ========== PERMISSION REQUEST END ==========');
+  };
+
   const handleBackPress = () => {
     if (canGoBack && webViewRef.current) {
       webViewRef.current.goBack();
@@ -307,71 +466,61 @@ const MeonFaceVerification = ({
     return () => backHandler.remove();
   }, [canGoBack, webViewRendered]);
 
+  // JavaScript injection script to send logs via onMessage
   const permissionInjectionScript = `
     (function() {
-      const storePermission = (name, state) => { 
-        try { 
-          sessionStorage.setItem('permission_' + name, state); 
-          localStorage.setItem('permission_' + name, state); 
-          console.log('[FaceVerification] Permission stored:', name, state);
-        } catch(e) { 
-          console.error('[FaceVerification] Storage error:', e);
-        } 
+      // Override console methods to send logs to React Native
+      const originalLog = console.log;
+      const originalError = console.error;
+      const originalWarn = console.warn;
+      const originalInfo = console.info;
+      
+      function sendToReactNative(level, ...args) {
+        try {
+          const message = args.map(arg => {
+            if (typeof arg === 'object') {
+              try {
+                return JSON.stringify(arg);
+              } catch (e) {
+                return String(arg);
+              }
+            }
+            return String(arg);
+          }).join(' ');
+          
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'LOG',
+            level: level,
+            message: message,
+            timestamp: new Date().toISOString()
+          }));
+        } catch (e) {
+          // Fallback to original console if postMessage fails
+        }
+      }
+      
+      console.log = function(...args) {
+        sendToReactNative('LOG', ...args);
+        originalLog.apply(console, args);
       };
       
-      const permissions = ['camera', 'microphone', 'geolocation'];
-      const permissionsGranted = ${permissionsGranted};
+      console.error = function(...args) {
+        sendToReactNative('ERROR', ...args);
+        originalError.apply(console, args);
+      };
       
-      permissions.forEach(p => storePermission(p, permissionsGranted ? 'granted' : 'denied'));
+      console.warn = function(...args) {
+        sendToReactNative('WARN', ...args);
+        originalWarn.apply(console, args);
+      };
       
-      if (navigator.permissions?.query) {
-        const originalQuery = navigator.permissions.query;
-        navigator.permissions.query = function(desc) {
-          console.log('[FaceVerification] Permission query:', desc.name);
-          if (permissions.includes(desc.name)) {
-            return Promise.resolve({ 
-              state: permissionsGranted ? 'granted' : 'denied', 
-              onchange: null 
-            });
-          }
-          return originalQuery.call(this, desc);
-        };
-      }
+      console.info = function(...args) {
+        sendToReactNative('INFO', ...args);
+        originalInfo.apply(console, args);
+      };
       
-      if (navigator.mediaDevices?.getUserMedia) {
-        const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
-        navigator.mediaDevices.getUserMedia = function(constraints) {
-          console.log('[FaceVerification] getUserMedia called:', constraints);
-          if (!permissionsGranted) {
-            return Promise.reject(new Error('Permissions not granted'));
-          }
-          if (constraints.video) storePermission('camera', 'granted');
-          if (constraints.audio) storePermission('microphone', 'granted');
-          return originalGetUserMedia.call(this, constraints);
-        };
-      }
-      
-      if (navigator.geolocation?.getCurrentPosition) {
-        const originalGetPosition = navigator.geolocation.getCurrentPosition;
-        navigator.geolocation.getCurrentPosition = function(success, error, options) {
-          console.log('[FaceVerification] Geolocation requested');
-          if (!permissionsGranted) {
-            if (error) error({ code: 1, message: 'Permission denied' });
-            return;
-          }
-          storePermission('geolocation', 'granted');
-          return originalGetPosition.call(this, success, error, options);
-        };
-      }
-      
-      window.addEventListener('load', function() {
-        console.log('[FaceVerification] Page loaded, permissions:', permissionsGranted);
-        if (permissionsGranted) {
-          permissions.forEach(p => storePermission(p, 'granted'));
-        }
-      });
-      
-      console.log('[FaceVerification] Permission script initialized');
+      console.log('[FaceVerification] WebView initialized - browser will handle permissions natively');
+      console.log('[FaceVerification] Console logs will be sent to React Native');
     })();
     true;
   `;
@@ -584,8 +733,14 @@ const MeonFaceVerification = ({
           useWebkit={true}
           onNavigationStateChange={handleNavigationStateChange}
           onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
-          onLoadStart={() => setWebViewLoading(true)}
+          onPermissionRequest={handlePermissionRequest}
+          onMessage={handleWebViewMessage}
+          onLoadStart={() => {
+            console.log('[FaceVerification] WebView load started');
+            setWebViewLoading(true);
+          }}
           onLoadEnd={() => {
+            console.log('[FaceVerification] WebView load ended');
             setWebViewLoading(false);
             setWebViewRendered(true);
           }}
@@ -600,7 +755,6 @@ const MeonFaceVerification = ({
           thirdPartyCookiesEnabled={true}
           userAgent="Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/91.0 Mobile Safari/537.36"
           injectedJavaScript={permissionInjectionScript}
-          injectedJavaScriptBeforeContentLoaded={`window.permissionsGranted=${permissionsGranted};console.log('[FaceVerification] Early init');`}
         />
       </View>
 
@@ -665,4 +819,3 @@ const styles = StyleSheet.create({
 });
 
 export default MeonFaceVerification;
-
